@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal Custom Countdown</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Lobster&family=Roboto+Mono:wght@400;700&family=Playfair+Display:wght@400;700&display=swap');
+
+        :root {
+            --bg-color: #1a1a1a;
+            --text-color: #ffffff;
+            --accent-color: #3b82f6;
+            --font-family: 'Inter', sans-serif;
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg-color);
+            background-size: cover;
+            background-position: center;
+            color: var(--text-color);
+            font-family: var(--font-family);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.5s ease;
+            overflow-x: hidden;
+        }
+
+        /* --- UI Controls (Editor) --- */
+        #controls-panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 100;
+            padding: 2rem;
+            overflow-y: auto;
+            display: none; /* Hidden by default */
+        }
+
+        .panel-content {
+            max-width: 600px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        h2 { margin-bottom: 1rem; color: #fff; }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        label { color: #aaa; font-size: 0.9rem; font-weight: bold; }
+        
+        input[type="text"], input[type="datetime-local"], select, input[type="color"] {
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #444;
+            background: #222;
+            color: #fff;
+            font-size: 1rem;
+        }
+
+        .checkbox-group {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .checkbox-group label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: #fff;
+            cursor: pointer;
+        }
+
+        button {
+            padding: 12px 24px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1rem;
+            transition: transform 0.1s;
+        }
+
+        button:active { transform: scale(0.98); }
+
+        .btn-primary { background: var(--accent-color); color: white; }
+        .btn-secondary { background: #444; color: white; }
+
+        /* --- Countdown Display --- */
+        #countdown-container {
+            text-align: center;
+            padding: 2rem;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            max-width: 90vw;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            animation: fadeIn 1s ease;
+        }
+
+        #event-title {
+            font-size: clamp(2rem, 5vw, 4rem);
+            font-weight: 700;
+            margin-bottom: 2rem;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+
+        #timer {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1.5rem;
+        }
+
+        .time-unit {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .number {
+            font-size: clamp(2rem, 6vw, 5rem);
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+        }
+
+        .label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            opacity: 0.8;
+            margin-top: 5px;
+        }
+
+        #message {
+            font-size: 2rem;
+            margin-top: 1rem;
+            display: none;
+        }
+
+        /* --- Floating Menu --- */
+        #fab-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 50;
+        }
+
+        .fab {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(5px);
+            color: var(--text-color);
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s;
+        }
+
+        .fab:hover { background: rgba(255,255,255,0.4); }
+
+        /* --- Animations --- */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <!-- Main Display -->
+    <div id="countdown-container">
+        <h1 id="event-title">Loading...</h1>
+        <div id="timer"></div>
+        <div id="message"></div>
+    </div>
+
+    <!-- Floating Action Buttons -->
+    <div id="fab-container">
+        <button class="fab" onclick="toggleEditor()" title="Edit / Create New">✎</button>
+        <button class="fab" onclick="shareLink()" title="Copy Link">🔗</button>
+    </div>
+
+    <!-- Editor Overlay -->
+    <div id="controls-panel">
+        <div class="panel-content">
+            <h2>Create Countdown</h2>
+            
+            <div class="input-group">
+                <label>Event Title</label>
+                <input type="text" id="inp-title" placeholder="New Year's Eve">
+            </div>
+
+            <div class="input-group">
+                <label>Target Date & Time</label>
+                <input type="datetime-local" id="inp-date">
+            </div>
+
+            <div class="input-group">
+                <label>Units to Display</label>
+                <div class="checkbox-group">
+                    <label><input type="checkbox" id="chk-d" checked> Days</label>
+                    <label><input type="checkbox" id="chk-h" checked> Hours</label>
+                    <label><input type="checkbox" id="chk-m" checked> Minutes</label>
+                    <label><input type="checkbox" id="chk-s" checked> Seconds</label>
+                    <label><input type="checkbox" id="chk-ms"> Milliseconds</label>
+                </div>
+            </div>
+
+            <hr style="border-color: #444;">
+            <h3>Design</h3>
+
+            <div class="input-group">
+                <label>Background (Color or Image URL)</label>
+                <input type="text" id="inp-bg" placeholder="#1a1a1a or https://image.com/..." value="#1a1a1a">
+            </div>
+
+            <div class="input-group">
+                <label>Text Color</label>
+                <input type="color" id="inp-color" value="#ffffff">
+            </div>
+
+            <div class="input-group">
+                <label>Font</label>
+                <select id="inp-font">
+                    <option value="'Inter', sans-serif">Inter (Modern)</option>
+                    <option value="'Roboto Mono', monospace">Roboto Mono (Code)</option>
+                    <option value="'Lobster', cursive">Lobster (Fun)</option>
+                    <option value="'Playfair Display', serif">Playfair (Elegant)</option>
+                </select>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 1rem;">
+                <button class="btn-primary" onclick="saveAndClose()">Save & Generate Link</button>
+                <button class="btn-secondary" onclick="toggleEditor()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- State Management ---
+        const defaultState = {
+            title: "Your Countdown",
+            date: new Date(new Date().getFullYear() + 1, 0, 1).toISOString(), // Default: Next New Year
+            bg: "#1a1a1a",
+            textColor: "#ffffff",
+            font: "'Inter', sans-serif",
+            units: { d: true, h: true, m: true, s: true, ms: false }
+        };
+
+        let currentState = { ...defaultState };
+        let timerInterval;
+
+        // --- Core Logic ---
+
+        function init() {
+            // Check URL for config
+            const params = new URLSearchParams(window.location.search);
+            const encodedConfig = params.get('c');
+
+            if (encodedConfig) {
+                try {
+                    const decoded = JSON.parse(atob(encodedConfig));
+                    currentState = { ...defaultState, ...decoded };
+                } catch (e) {
+                    console.error("Invalid config in URL");
+                }
+            } else {
+                // If no config, open editor immediately
+                toggleEditor(true);
+            }
+
+            applyVisuals();
+            startTimer();
+            populateEditor();
+        }
+
+        function applyVisuals() {
+            const root = document.documentElement;
+            
+            // Text Color
+            root.style.setProperty('--text-color', currentState.textColor);
+            
+            // Font
+            root.style.setProperty('--font-family', currentState.font);
+
+            // Background (Color or Image)
+            const bgVal = currentState.bg;
+            if (bgVal.startsWith('#') || bgVal.startsWith('rgb') || bgVal.startsWith('hsl')) {
+                root.style.setProperty('--bg-color', bgVal);
+                document.body.style.backgroundImage = 'none';
+            } else {
+                // Assume URL
+                document.body.style.backgroundImage = `url('${bgVal}')`;
+                root.style.setProperty('--bg-color', '#000'); // Fallback
+            }
+
+            // Title
+            document.getElementById('event-title').innerText = currentState.title;
+        }
+
+        function startTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+
+            const targetTime = new Date(currentState.date).getTime();
+            const timerDiv = document.getElementById('timer');
+            const messageDiv = document.getElementById('message');
+
+            const update = () => {
+                const now = new Date().getTime();
+                const distance = targetTime - now;
+
+                if (distance < 0) {
+                    clearInterval(timerInterval);
+                    timerDiv.innerHTML = "";
+                    messageDiv.style.display = "block";
+                    messageDiv.innerText = "Event has started!";
+                    return;
+                }
+
+                messageDiv.style.display = "none";
+                
+                // Calculations
+                const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+                const ms = Math.floor((distance % 1000) / 10); // 2 digits
+
+                // Build HTML based on enabled units
+                let html = '';
+                if (currentState.units.d) html += createUnitHtml(days, 'Days');
+                if (currentState.units.h) html += createUnitHtml(hours, 'Hours');
+                if (currentState.units.m) html += createUnitHtml(minutes, 'Minutes');
+                if (currentState.units.s) html += createUnitHtml(seconds, 'Seconds');
+                if (currentState.units.ms) html += createUnitHtml(ms, 'MS', true);
+
+                timerDiv.innerHTML = html;
+            };
+
+            // If milliseconds are on, we need a faster interval
+            const intervalSpeed = currentState.units.ms ? 30 : 1000;
+            timerInterval = setInterval(update, intervalSpeed);
+            update(); // run immediately
+        }
+
+        function createUnitHtml(value, label, pad2 = true) {
+            // Padding logic
+            let valStr = value.toString();
+            if (pad2 && value < 10) valStr = '0' + valStr;
+            
+            return `
+                <div class="time-unit">
+                    <div class="number">${valStr}</div>
+                    <div class="label">${label}</div>
+                </div>
+            `;
+        }
+
+        // --- Editor / Input Logic ---
+
+        function populateEditor() {
+            document.getElementById('inp-title').value = currentState.title;
+            
+            // Format date for datetime-local input (YYYY-MM-DDTHH:mm)
+            const d = new Date(currentState.date);
+            // Adjust to local timezone string for the input
+            const offset = d.getTimezoneOffset() * 60000;
+            const localISOTime = (new Date(d - offset)).toISOString().slice(0, 16);
+            document.getElementById('inp-date').value = localISOTime;
+
+            document.getElementById('inp-bg').value = currentState.bg;
+            document.getElementById('inp-color').value = currentState.textColor;
+            document.getElementById('inp-font').value = currentState.font;
+
+            document.getElementById('chk-d').checked = currentState.units.d;
+            document.getElementById('chk-h').checked = currentState.units.h;
+            document.getElementById('chk-m').checked = currentState.units.m;
+            document.getElementById('chk-s').checked = currentState.units.s;
+            document.getElementById('chk-ms').checked = currentState.units.ms;
+        }
+
+        function saveAndClose() {
+            // 1. Gather values
+            const newTitle = document.getElementById('inp-title').value;
+            const newDateVal = document.getElementById('inp-date').value;
+            const newBg = document.getElementById('inp-bg').value;
+            const newColor = document.getElementById('inp-color').value;
+            const newFont = document.getElementById('inp-font').value;
+
+            const units = {
+                d: document.getElementById('chk-d').checked,
+                h: document.getElementById('chk-h').checked,
+                m: document.getElementById('chk-m').checked,
+                s: document.getElementById('chk-s').checked,
+                ms: document.getElementById('chk-ms').checked,
+            };
+
+            // 2. Validate
+            if (!newDateVal) { alert("Please set a valid date."); return; }
+
+            // 3. Update State
+            currentState = {
+                title: newTitle || "Countdown",
+                date: new Date(newDateVal).toISOString(),
+                bg: newBg,
+                textColor: newColor,
+                font: newFont,
+                units: units
+            };
+
+            // 4. Update URL (Persistence)
+            const jsonString = JSON.stringify(currentState);
+            const encoded = btoa(jsonString); // Base64 encode
+            
+            // Update the URL without reloading
+            const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname + '?c=' + encoded;
+            window.history.pushState({path:newUrl},'',newUrl);
+
+            // 5. Apply changes
+            applyVisuals();
+            startTimer();
+            toggleEditor(false);
+        }
+
+        function toggleEditor(forceOpen = null) {
+            const el = document.getElementById('controls-panel');
+            if (forceOpen === true) el.style.display = 'block';
+            else if (forceOpen === false) el.style.display = 'none';
+            else el.style.display = (el.style.display === 'block') ? 'none' : 'block';
+        }
+
+        async function shareLink() {
+            try {
+                await navigator.clipboard.writeText(window.location.href);
+                alert("Link copied to clipboard! Share this URL.");
+            } catch (err) {
+                alert("Could not copy link. Manually copy the URL from the address bar.");
+            }
+        }
+
+        // Initialize on load
+        init();
+
+    </script>
+</body>
+</html>
